@@ -1,0 +1,17 @@
+# 构建产物
+build/
+*.apk
+*.aab
+
+# 本地签名与密钥（不要提交）
+debug.keystore
+*.keystore
+
+# 本机/IDE 配置
+local.properties
+.idea/
+*.iml
+.DS_Store
+
+# 临时文件
+*.log

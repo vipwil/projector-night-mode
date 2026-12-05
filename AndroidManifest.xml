@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 夜间模式 App：直接控制投影仪驱动的 sysfs 亮度节点，并叠加可调遮罩 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.wil.nightmode">
+
+    <!-- 悬浮窗权限：用于绘制全屏半透明遮罩 -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- 开机自启：重启后自动恢复夜间档 -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- 前台服务：保持遮罩和硬件设置常驻 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@drawable/ic_launcher"
+        android:label="@string/app_name"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+
+        <!-- 主界面：夜间模式开关 + 遮罩浓度滑杆 -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 夜间模式前台服务 -->
+        <service
+            android:name=".NightModeService"
+            android:exported="false" />
+
+        <!-- 开机广播：夜间模式开启时自动恢复 -->
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
