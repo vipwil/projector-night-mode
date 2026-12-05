@@ -3,6 +3,7 @@ package com.wil.nightmode;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -14,21 +15,22 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
 /**
  * 设置页：
- *   - 恢复标准：系统亮度 1 + 夜间亮度 100%（完全回到系统状态）
+ *   - 开机自启开关（默认开）
+ *   - 恢复标准：系统亮度 1 + 夜间亮度 100%
  *   - 设备信息与能力检测
- *
- * 不再包含 RGB / 色彩校正——App 只调亮度，不碰颜色。
  */
 public class SettingsActivity extends Activity {
 
     private static final String PREFS = "night_mode";
     private static final String KEY_SYSTEM = "system_brightness";
     private static final String KEY_NIGHT = "night_brightness";
+    private static final String KEY_BOOT = "boot_autostart";
 
     private static final int COLOR_TEXT = 0xFFF7F4EE;
     private static final int COLOR_TEXT_DIM = 0xFF9AA3AE;
@@ -101,6 +103,54 @@ public class SettingsActivity extends Activity {
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         content.addView(top, matchWrap());
 
+        // 启动：开机自启开关
+        content.addView(sectionTitle("启动"), matchWrap());
+        LinearLayout bootRow = new LinearLayout(this);
+        bootRow.setOrientation(LinearLayout.HORIZONTAL);
+        bootRow.setGravity(Gravity.CENTER_VERTICAL);
+        bootRow.setPadding(dp(24), dp(14), dp(24), dp(14));
+        bootRow.setMinimumHeight(dp(68));
+        bootRow.setBackground(glassRow(false));
+
+        TextView bootLabel = new TextView(this);
+        bootLabel.setText("开机自启");
+        bootLabel.setTextColor(COLOR_TEXT);
+        bootLabel.setTextSize(20);
+        bootLabel.setFocusable(false);
+
+        final Switch bootSwitch = new Switch(this);
+        bootSwitch.setId(View.generateViewId());
+        bootSwitch.setShowText(false);
+        bootSwitch.setChecked(prefs.getBoolean(KEY_BOOT, true));
+        bootSwitch.setFocusable(true);
+        bootSwitch.setFocusableInTouchMode(true);
+        // 电视上默认 Switch 太小，放大并提高轨道对比度
+        bootSwitch.setScaleX(1.5f);
+        bootSwitch.setScaleY(1.5f);
+        int[][] states = new int[][]{
+                new int[]{android.R.attr.state_checked},
+                new int[]{}
+        };
+        bootSwitch.setThumbTintList(new ColorStateList(states,
+                new int[]{0xFFF7F4EE, 0xFF9AA3AE}));
+        bootSwitch.setTrackTintList(new ColorStateList(states,
+                new int[]{0x99F2C879, 0x4DFFFFFF}));
+        bootSwitch.setOnFocusChangeListener((v, hasFocus) -> {
+            bootRow.setBackground(glassRow(hasFocus));
+            bootLabel.setTextColor(hasFocus ? COLOR_AMBER : COLOR_TEXT);
+        });
+        bootSwitch.setOnCheckedChangeListener((buttonView, isChecked) ->
+                prefs.edit().putBoolean(KEY_BOOT, isChecked).apply());
+
+        bootRow.addView(bootLabel, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        bootRow.addView(bootSwitch, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams bootRowLp = matchWrap();
+        bootRowLp.topMargin = dp(10);
+        content.addView(bootRow, bootRowLp);
+
         // 恢复标准
         content.addView(sectionTitle("恢复"), matchWrap());
         Button restore = new Button(this);
@@ -120,8 +170,11 @@ public class SettingsActivity extends Activity {
         restore.setOnClickListener(v -> restoreStandard());
         content.addView(restore, matchWrap());
 
-        backButton.setNextFocusDownId(restore.getId());
-        restore.setNextFocusUpId(backButton.getId());
+        // 焦点路径：返回 → 开机自启 → 恢复标准
+        backButton.setNextFocusDownId(bootSwitch.getId());
+        bootSwitch.setNextFocusUpId(backButton.getId());
+        bootSwitch.setNextFocusDownId(restore.getId());
+        restore.setNextFocusUpId(bootSwitch.getId());
 
         // 设备信息
         DeviceProfile profile = DeviceProfile.get();
@@ -173,7 +226,20 @@ public class SettingsActivity extends Activity {
                 focused ? 0x1AFFFFFF : 0x0AFFFFFF});
         drawable.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
         drawable.setCornerRadius(dp(26));
-        drawable.setStroke(dp(focused ? 3 : 1), focused ? COLOR_AMBER : 0x2EFFFFFF);
+        drawable.setStroke(dp(focused ? 3 : 1),
+                focused ? COLOR_AMBER : 0x2EFFFFFF);
+        return drawable;
+    }
+
+    private GradientDrawable glassRow(boolean focused) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColors(new int[]{
+                focused ? 0x26FFFFFF : 0x08FFFFFF,
+                focused ? 0x12FFFFFF : 0x04FFFFFF});
+        drawable.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
+        drawable.setCornerRadius(dp(18));
+        drawable.setStroke(dp(focused ? 2 : 1),
+                focused ? COLOR_AMBER : 0x1AFFFFFF);
         return drawable;
     }
 

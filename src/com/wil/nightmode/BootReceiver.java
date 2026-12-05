@@ -17,6 +17,7 @@ public class BootReceiver extends BroadcastReceiver {
     private static final String PREFS = "night_mode";
     private static final String KEY_SYSTEM = "system_brightness";
     private static final String KEY_NIGHT = "night_brightness";
+    private static final String KEY_BOOT = "boot_autostart";
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -25,6 +26,11 @@ public class BootReceiver extends BroadcastReceiver {
         }
 
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        // 用户在设置里关闭「开机自启」时不处理
+        if (!prefs.getBoolean(KEY_BOOT, true)) {
+            return;
+        }
+
         int system = Math.max(1, Math.min(10, prefs.getInt(KEY_SYSTEM, 1)));
         int night = Math.max(0, Math.min(100, prefs.getInt(KEY_NIGHT, 100)));
 
