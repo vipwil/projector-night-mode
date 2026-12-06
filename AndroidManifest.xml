@@ -25,11 +25,6 @@
             </intent-filter>
         </activity>
 
-        <!-- 设置页：色彩校正、恢复标准、设备信息 -->
-        <activity
-            android:name=".SettingsActivity"
-            android:exported="false" />
-
         <!-- 夜间模式前台服务 -->
         <service
             android:name=".NightModeService"

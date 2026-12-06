@@ -25,20 +25,24 @@ import android.widget.Toast;
 /**
  * 主界面：
  *   - 系统亮度 1–10：投影仪自己的硬件亮度
- *   - 夜间亮度 0–100%：在系统亮度上叠加遮罩后的最终亮度
+ *   - 夜间亮度 10–100%：在系统亮度上叠加遮罩后的最终亮度
  *   - 还原系统亮度：一键把夜间亮度设为 100%（关闭遮罩）
  *
- * 焦点只作用于“当前行”：该行背景变亮 + 琥珀描边 + 轻微上浮，
- * 卡片本身保持固定大小，不会随焦点移动放大缩小。
+ * 渐进式披露：焦点所在的滑杆/按钮下方显示一行对应说明，
+ * 说明区域始终占位，显示/隐藏时不改变布局尺寸。
  */
 public class MainActivity extends Activity {
 
     static final String PREFS = "night_mode";
     static final String KEY_SYSTEM = "system_brightness"; // 1-10
-    static final String KEY_NIGHT = "night_brightness";   // 0-100
+    static final String KEY_NIGHT = "night_brightness";   // 10-100
+
+    private static final int NIGHT_MIN = 10;
+    private static final int NIGHT_MAX = 100;
 
     private static final int COLOR_TEXT = 0xFFF7F4EE;
     private static final int COLOR_TEXT_DIM = 0xFF9AA3AE;
+    private static final int COLOR_HINT = 0xFFB8C2CC;
     private static final int COLOR_AMBER = 0xFFF2C879;
 
     private SharedPreferences prefs;
@@ -48,11 +52,13 @@ public class MainActivity extends Activity {
     private TextView nightValue;
     private TextView systemLabel;
     private TextView nightLabel;
+    private TextView systemHint;
+    private TextView nightHint;
+    private TextView resetHint;
     private LinearLayout systemRow;
     private LinearLayout nightRow;
     private Button resetButton;
     private LinearLayout heroCard;
-    private Button settingsButton;
 
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
     private final Runnable sendRunnable = this::sendApply;
@@ -82,42 +88,12 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // 顶栏
-        LinearLayout top = new LinearLayout(this);
-        top.setOrientation(LinearLayout.HORIZONTAL);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-
         TextView title = new TextView(this);
         title.setText("夜间模式");
         title.setTextColor(COLOR_TEXT);
         title.setTextSize(28);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        top.addView(title, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        settingsButton = new Button(this);
-        settingsButton.setId(View.generateViewId());
-        settingsButton.setText("设置");
-        settingsButton.setTextSize(18);
-        settingsButton.setTextColor(COLOR_TEXT);
-        settingsButton.setAllCaps(false);
-        settingsButton.setMinHeight(dp(52));
-        settingsButton.setPadding(dp(28), dp(8), dp(28), dp(8));
-        settingsButton.setBackground(glassPill(false));
-        settingsButton.setFocusable(true);
-        settingsButton.setFocusableInTouchMode(true);
-        settingsButton.setOnFocusChangeListener((v, hasFocus) -> {
-            v.setBackground(glassPill(hasFocus));
-            v.animate().scaleX(hasFocus ? 1.04f : 1f)
-                    .scaleY(hasFocus ? 1.04f : 1f)
-                    .setDuration(140).start();
-        });
-        settingsButton.setOnClickListener(v ->
-                startActivity(new Intent(MainActivity.this, SettingsActivity.class)));
-        top.addView(settingsButton, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
-        content.addView(top, matchWrap());
+        content.addView(title, matchWrap());
 
         content.addView(new Space(this), new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -125,14 +101,14 @@ public class MainActivity extends Activity {
         // 固定大小的玻璃卡
         heroCard = new LinearLayout(this);
         heroCard.setOrientation(LinearLayout.VERTICAL);
-        heroCard.setPadding(dp(32), dp(30), dp(32), dp(28));
+        heroCard.setPadding(dp(32), dp(28), dp(32), dp(26));
         heroCard.setBackground(glassCard());
         heroCard.setElevation(dp(12));
 
         // 系统亮度行
         systemRow = new LinearLayout(this);
         systemRow.setOrientation(LinearLayout.VERTICAL);
-        systemRow.setPadding(dp(18), dp(14), dp(18), dp(10));
+        systemRow.setPadding(dp(18), dp(14), dp(18), dp(8));
         systemRow.setBackground(rowBg(false));
 
         LinearLayout systemHeader = new LinearLayout(this);
@@ -155,8 +131,11 @@ public class MainActivity extends Activity {
         styleSeekBar(systemBar);
         systemBar.setOnFocusChangeListener((v, hasFocus) -> {
             applyRowFocus(systemRow, systemBar, systemLabel, systemValue, hasFocus);
+            systemHint.setVisibility(hasFocus ? View.VISIBLE : View.INVISIBLE);
             if (hasFocus) {
                 applyRowFocus(nightRow, nightBar, nightLabel, nightValue, false);
+                nightHint.setVisibility(View.INVISIBLE);
+                resetHint.setVisibility(View.INVISIBLE);
             }
         });
         systemBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -185,12 +164,15 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         systemBarLp.topMargin = dp(8);
         systemRow.addView(systemBar, systemBarLp);
+
+        systemHint = makeHint("投影仪的系统原生亮度调节");
+        systemRow.addView(systemHint, matchWrap());
         heroCard.addView(systemRow, matchWrap());
 
         // 夜间亮度行
         nightRow = new LinearLayout(this);
         nightRow.setOrientation(LinearLayout.VERTICAL);
-        nightRow.setPadding(dp(18), dp(14), dp(18), dp(10));
+        nightRow.setPadding(dp(18), dp(14), dp(18), dp(8));
         nightRow.setBackground(rowBg(false));
         LinearLayout.LayoutParams nightRowLp = matchWrap();
         nightRowLp.topMargin = dp(14);
@@ -209,13 +191,17 @@ public class MainActivity extends Activity {
 
         nightBar = new FocusSeekBar(this);
         nightBar.setId(View.generateViewId());
-        nightBar.setMax(100);
+        nightBar.setMin(NIGHT_MIN);
+        nightBar.setMax(NIGHT_MAX);
         nightBar.setKeyProgressIncrement(5);
         styleSeekBar(nightBar);
         nightBar.setOnFocusChangeListener((v, hasFocus) -> {
             applyRowFocus(nightRow, nightBar, nightLabel, nightValue, hasFocus);
+            nightHint.setVisibility(hasFocus ? View.VISIBLE : View.INVISIBLE);
             if (hasFocus) {
                 applyRowFocus(systemRow, systemBar, systemLabel, systemValue, false);
+                systemHint.setVisibility(View.INVISIBLE);
+                resetHint.setVisibility(View.INVISIBLE);
             }
         });
         nightBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -244,6 +230,9 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         nightBarLp.topMargin = dp(8);
         nightRow.addView(nightBar, nightBarLp);
+
+        nightHint = makeHint("在系统亮度上叠加遮罩，进一步降低亮度");
+        nightRow.addView(nightHint, matchWrap());
         heroCard.addView(nightRow, nightRowLp);
 
         // 还原系统亮度按钮
@@ -263,18 +252,25 @@ public class MainActivity extends Activity {
             v.animate().scaleX(hasFocus ? 1.03f : 1f)
                     .scaleY(hasFocus ? 1.03f : 1f)
                     .setDuration(140).start();
+            resetHint.setVisibility(hasFocus ? View.VISIBLE : View.INVISIBLE);
+            if (hasFocus) {
+                systemHint.setVisibility(View.INVISIBLE);
+                nightHint.setVisibility(View.INVISIBLE);
+            }
         });
         resetButton.setOnClickListener(v -> resetToSystemBrightness());
         LinearLayout.LayoutParams resetLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         resetLp.gravity = Gravity.CENTER_HORIZONTAL;
-        resetLp.topMargin = dp(20);
+        resetLp.topMargin = dp(18);
         heroCard.addView(resetButton, resetLp);
 
-        // 焦点路径：设置 → 系统亮度 → 夜间亮度 → 还原按钮
-        settingsButton.setNextFocusDownId(systemBar.getId());
-        systemBar.setNextFocusUpId(settingsButton.getId());
+        resetHint = makeHint("一键还原为仅系统亮度调节");
+        resetHint.setGravity(Gravity.CENTER);
+        heroCard.addView(resetHint, matchWrap());
+
+        // 焦点路径：系统亮度 → 夜间亮度 → 还原按钮
         systemBar.setNextFocusDownId(nightBar.getId());
         nightBar.setNextFocusUpId(systemBar.getId());
         nightBar.setNextFocusDownId(resetButton.getId());
@@ -295,9 +291,7 @@ public class MainActivity extends Activity {
 
     /**
      * 只高亮当前行：背景/描边交叉淡入淡出 + 滑杆透明度变化。
-     *
-     * 这里刻意不做缩放：行宽刚好铺满卡片内容区，缩放会把左右描边裁掉。
-     * 淡入淡出同样能表达“选中变化”，且不会改变任何几何尺寸。
+     * 不做缩放，避免左右描边被裁切。
      */
     private void applyRowFocus(LinearLayout row, FocusSeekBar bar,
                                TextView label, TextView value, boolean focused) {
@@ -347,10 +341,22 @@ public class MainActivity extends Activity {
         return tv;
     }
 
+    /** 焦点说明小字，默认隐藏但占位，避免布局跳动 */
+    private TextView makeHint(String text) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextColor(COLOR_HINT);
+        tv.setTextSize(14);
+        tv.setPadding(0, dp(6), 0, 0);
+        tv.setFocusable(false);
+        tv.setVisibility(View.INVISIBLE);
+        return tv;
+    }
+
     /** 从偏好恢复两个滑杆的显示 */
     private void refreshFromPrefs() {
         int system = Math.max(1, Math.min(10, prefs.getInt(KEY_SYSTEM, 1)));
-        int night = Math.max(0, Math.min(100, prefs.getInt(KEY_NIGHT, 100)));
+        int night = Math.max(NIGHT_MIN, Math.min(NIGHT_MAX, prefs.getInt(KEY_NIGHT, 100)));
         systemBar.setProgress(system);
         systemValue.setText(system + " / 10");
         nightBar.setProgress(night);
@@ -361,7 +367,7 @@ public class MainActivity extends Activity {
     /** 夜间亮度 100% 时按钮置灰 */
     private void updateResetButton() {
         int night = prefs.getInt(KEY_NIGHT, 100);
-        boolean restored = night >= 100;
+        boolean restored = night >= NIGHT_MAX;
         resetButton.setEnabled(!restored);
         resetButton.setAlpha(restored ? 0.4f : 1f);
         resetButton.setText(restored ? "已还原系统亮度" : "还原系统亮度");
@@ -369,8 +375,8 @@ public class MainActivity extends Activity {
 
     /** 一键关闭遮罩：夜间亮度设为 100%，系统亮度不变 */
     private void resetToSystemBrightness() {
-        prefs.edit().putInt(KEY_NIGHT, 100).apply();
-        nightBar.setProgress(100);
+        prefs.edit().putInt(KEY_NIGHT, NIGHT_MAX).apply();
+        nightBar.setProgress(NIGHT_MAX);
         nightValue.setText("100%");
         updateResetButton();
         sendApply();

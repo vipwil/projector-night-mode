@@ -140,7 +140,8 @@ public class NightModeService extends Service {
             return;
         }
 
-        int overlayPercent = Math.round((100 - night) * 0.8f);
+        // 夜间亮度范围 10-100%：10% 对应最大 80% 遮罩，100% 对应不遮罩
+        int overlayPercent = Math.round((100 - night) / 90f * 80f);
         int alpha = Math.round(overlayPercent / 100f * 255f);
 
         if (overlayView == null) {
@@ -220,7 +221,7 @@ public class NightModeService extends Service {
     }
 
     private static int clampNight(int value) {
-        return Math.max(0, Math.min(100, value));
+        return Math.max(10, Math.min(100, value));
     }
 
     @Override
