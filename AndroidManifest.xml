@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 夜间模式 App：直接控制投影仪驱动的 sysfs 亮度节点，并叠加可调遮罩 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.wil.nightmode">
+    package="com.wil.nightmode"
+    android:versionCode="1"
+    android:versionName="1.0.0">
 
     <!-- 悬浮窗权限：用于绘制全屏半透明遮罩 -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />

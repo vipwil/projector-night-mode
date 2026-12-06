@@ -50,6 +50,14 @@
 
 因此 App 打开时会立即应用上次保存的亮度；这是当前设备上可靠的行为。
 
+## 下载
+
+直接下载 APK：[projector-night-mode-v1.0.0.apk](https://github.com/vipwil/projector-night-mode/releases/download/v1.0.0/projector-night-mode-v1.0.0.apk)
+
+或前往 [Releases](https://github.com/vipwil/projector-night-mode/releases/latest) 页面。
+
+> APK 使用调试签名，仅用于侧载；如果已安装旧版且签名不同，需要先卸载。
+
 ## 构建
 
 依赖：
